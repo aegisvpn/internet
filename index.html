@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AegisVPN — WireGuard Manager & wg(8) CLI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        wg: {
+                            50: '#fef2f2',
+                            100: '#fee2e2',
+                            500: '#ef4444',
+                            600: '#dc2626',
+                            700: '#b91c1c',
+                            800: '#991b1b',
+                            900: '#7f1d1d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!--
+    <style>
+    </style>
+    -->
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-wg-700 selection:text-white">
+
+    <!-- =================================================================== -->
+    <!-- AUTHENTICATION PORTAL (User Login / Register / Admin Login)         -->
+    <!-- =================================================================== -->
+    <div id="authPortal" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-slate-50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+        <div class="w-full max-w-md space-y-5">
+            <!-- Brand Header -->
+            <div class="text-center space-y-2">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-wg-500 to-wg-700 shadow-lg shadow-wg-700/30 mx-auto">
+                    <svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">Aegis<span class="text-wg-500">VPN</span></h1>
+                <p class="text-xs font-mono text-slate-500 dark:text-slate-400">WireGuard Tunnel Manager • HASH-ENCRYPTED Auth • SERVER SYNC</p>
+            </div>
+
+            <!-- Auth Card -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
+                <!-- Auth Mode Tabs -->
+                <div class="grid grid-cols-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-1.5 gap-1">
+                    <button type="button" data-auth-tab="user-login" class="auth-tab-btn py-2 px-2 rounded-xl text-xs font-semibold transition-all bg-wg-600 text-white shadow-sm">
+                        User Login
+                    </button>
+                    <button type="button" data-auth-tab="register" class="auth-tab-btn py-2 px-2 rounded-xl text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                        Create Account
+                    </button>
+                    <button type="button" data-auth-tab="admin-login" class="auth-tab-btn py-2 px-2 rounded-xl text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                        Admin Login
+                    </button>
+                </div>
+
+                <div class="p-6">
+                    <!-- 1. User Login Form -->
+                    <form id="userLoginForm" class="auth-panel space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Username or Email</label>
+                            <input type="text" id="loginUserIdent" required autocomplete="username" placeholder="jdoe or jdoe@aegisvpn.local" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Password</label>
+                            <input type="password" id="loginUserPass" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-wg-600 hover:bg-wg-700 text-white font-semibold text-sm shadow-md shadow-wg-600/20 transition-all">
+                            Sign In to Dashboard
+                        </button>
+                    </form>
+
+                    <!-- 2. Create Account (Register) Form -->
+                    <form id="registerForm" class="auth-panel hidden space-y-3.5">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Username</label>
+                            <input type="text" id="regUsername" required placeholder="e.g. alex_net" class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Email Address</label>
+                            <input type="email" id="regEmail" required placeholder="alex@example.com" class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Password (Hashed with HASH-ENCRYPTED)</label>
+                            <input type="password" id="regPassword" required minlength="6" placeholder="Minimum 6 characters" class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Confirm Password</label>
+                            <input type="password" id="regConfirmPassword" required minlength="6" placeholder="Re-enter password" class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 outline-none">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 transition-all">
+                            Create Account &amp; Sync
+                        </button>
+                    </form>
+
+                    <!-- 3. Admin Login Form -->
+                    <form id="adminLoginForm" class="auth-panel hidden space-y-4">
+                        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300">
+                            <strong>Administrator Portal:</strong> Requires an account with <code class="font-mono font-semibold">role = admin</code>.
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Admin Username or Email</label>
+                            <input type="text" id="loginAdminIdent" required autocomplete="username" placeholder="admin" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Admin Password</label>
+                            <input type="password" id="loginAdminPass" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-amber-600 hover:opacity-90 text-white font-semibold text-sm shadow-md transition-all">
+                            Sign In as Administrator
+                        </button>
+                    </form>
+
+                    <!-- Demo Credentials Hint Box -->
+                    <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Demo Accounts (Pre-seeded with HASH-ENCRYPTED)</p>
+                        <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                            <button type="button" id="fillDemoUserBtn" class="text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-wg-500 transition-colors">
+                                <div class="font-semibold text-slate-800 dark:text-slate-200">Standard User</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">jdoe / user123</div>
+                            </button>
+                            <button type="button" id="fillDemoAdminBtn" class="text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-amber-500 transition-colors">
+                                <div class="font-semibold text-amber-600 dark:text-amber-400">Administrator</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">admin / admin123</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- App Container (Hidden until authenticated) -->
+    <div id="appContainer" class="min-h-screen flex flex-col lg:flex-row hidden">
+
+        <!-- Mobile Header -->
+        <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
+            <div class="flex items-center gap-3">
+                <button id="mobileMenuBtn" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none" aria-label="Toggle Sidebar">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-wg-600 to-wg-800 flex items-center justify-center shadow-sm shadow-wg-900/40">
+                        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </div>
+                    <span class="font-bold tracking-tight text-lg">Aegis<span class="text-wg-500">VPN</span></span>
+                </div>
+            </div>
+            <button id="themeToggleMobile" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-label="Toggle Theme"></button>
+        </header>
+
+        <!-- Sidebar Backdrop (Mobile) -->
+        <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-30 hidden lg:hidden"></div>
+
+        <!-- Left Sidebar: Tunnel Interfaces -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+            <!-- Brand Header -->
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-wg-500 to-wg-700 flex items-center justify-center shadow-md shadow-wg-700/30">
+                        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base tracking-tight leading-none">Aegis<span class="text-wg-500">VPN</span></h1>
+                        <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1">wg-tools v1.0.20260223</p>
+                    </div>
+                </div>
+                <button id="themeToggleDesktop" class="hidden lg:flex p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Toggle Dark/Light Theme"></button>
+            </div>
+
+            <!-- Tunnels Section Header -->
+            <div id="sidebarTunnelsHeader" class="px-4 pt-4 pb-2 flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Tunnels</span>
+                <button id="newTunnelBtn" class="text-xs font-medium text-wg-600 dark:text-wg-500 hover:text-wg-700 dark:hover:text-wg-400 flex items-center gap-1 px-2 py-1 rounded-md hover:bg-wg-50 dark:hover:bg-wg-900/20 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    New
+                </button>
+            </div>
+
+            <!-- Tunnel List -->
+            <div id="tunnelList" class="flex-1 overflow-y-auto px-3 space-y-1.5 pb-4">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Standard User Sidebar Spacer (keeps footer pinned when Tunnels list is hidden) -->
+            <div id="sidebarUserSpacer" class="hidden flex-1"></div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div id="sidebarUserAvatar" class="w-8 h-8 rounded-lg bg-wg-600/15 text-wg-600 dark:text-wg-400 font-bold text-xs flex items-center justify-center shrink-0 uppercase">U</div>
+                        <div class="min-w-0">
+                            <div id="sidebarUserName" class="text-xs font-semibold truncate text-slate-800 dark:text-slate-200">user</div>
+                            <div id="sidebarUserRole" class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">USER</div>
+                        </div>
+                    </div>
+                    <button id="logoutBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-200/80 dark:bg-slate-800 hover:bg-wg-600 hover:text-white text-slate-700 dark:text-slate-300 transition-colors" title="Sign Out">
+                        Logout
+                    </button>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Kernel Module
+                    </span>
+                    <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Ready</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 flex flex-col min-w-0">
+            <!-- Top Navigation Tabs -->
+            <div class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 sticky top-[57px] lg:top-0 z-20">
+                <div class="flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+                    <nav class="flex space-x-1 sm:space-x-2 py-2.5" aria-label="Tabs">
+                        <button data-tab="dashboard" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                            Dashboard & Status
+                        </button>
+                        <button data-tab="configs" class="tab-btn admin-only-tab px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                            .conf Manager
+                        </button>
+                        <button data-tab="editor" class="tab-btn admin-only-tab px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            Config Editor
+                        </button>
+                        <button data-tab="keys" class="tab-btn admin-only-tab px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                            Key Tools
+                        </button>
+                        <button data-tab="cli" class="tab-btn admin-only-tab px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            wg(8) CLI
+                        </button>
+                        <button id="adminTabBtn" data-tab="admin" class="tab-btn hidden px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                            Admin Panel
+                        </button>
+                    </nav>
+
+                    <!-- Live SERVER SYNC Status Pill -->
+                    <div class="hidden md:flex items-center gap-2 shrink-0">
+                        <span id="syncStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                            <span id="syncStatusText">Local Only</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Views Container -->
+            <div class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+
+                <!-- ========================================================= -->
+                <!-- TAB 1: DASHBOARD & STATUS                                 -->
+                <!-- ========================================================= -->
+                <section id="tab-dashboard" class="tab-panel space-y-6">
+                    <!-- 7-Day Free Trial & Subscription Banner (Standard Users) -->
+                    <div id="trialStatusBanner" class="hidden rounded-2xl border p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-start gap-3">
+                            <div id="trialBannerIcon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm">7D</div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 id="trialBannerTitle" class="text-sm font-bold">7-Day Free Trial Active</h3>
+                                    <span id="trialBannerBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold">7 days left</span>
+                                </div>
+                                <p id="trialBannerDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Enjoy full WireGuard tunnel access during your 7-day trial. Upgrade anytime via GCash or PayPal.</p>
+                            </div>
+                        </div>
+                        <button id="openPaymentPanelBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-wg-600 hover:bg-wg-700 text-white shadow-sm transition-colors whitespace-nowrap shrink-0">
+                            Upgrade / Pay Now
+                        </button>
+                    </div>
+
+                    <!-- GCash & PayPal Payment Panel (Shown when 7-Day Trial Expires or when user clicks Upgrade) -->
+                    <div id="paymentPanel" class="hidden bg-white dark:bg-slate-900 rounded-2xl border-2 border-wg-500/60 p-5 sm:p-6 shadow-lg space-y-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                            <div>
+                                <span id="paymentPanelTag" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-wg-500/15 text-wg-600 dark:text-wg-400 mb-1">SUBSCRIPTION REQUIRED</span>
+                                <h3 id="paymentPanelTitle" class="text-lg font-bold tracking-tight">Your 7-Day Free Trial Has Ended — Continue with GCash or PayPal</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Send your payment using either aligned payment method below, then submit your reference number for instant synchronization and admin verification.</p>
+                            </div>
+                            <button id="closePaymentPanelBtn" type="button" class="hidden self-start px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Close</button>
+                        </div>
+
+                        <!-- Aligned GCash & PayPal Cards -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                            <!-- GCash Card -->
+                            <div class="rounded-2xl border border-sky-500/40 bg-sky-500/5 dark:bg-sky-950/25 p-5 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-10 h-10 rounded-xl bg-sky-600 text-white font-bold text-sm flex items-center justify-center shadow-sm">G</div>
+                                            <div>
+                                                <h4 class="font-bold text-base text-sky-700 dark:text-sky-400">GCash Payment</h4>
+                                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Instant Philippine Mobile Wallet</p>
+                                            </div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-300">PHP (₱)</span>
+                                    </div>
+
+                                    <div class="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-sky-200 dark:border-sky-900/60 space-y-2">
+                                        <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Official GCash Number</div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <code id="gcashNumberText" class="text-base sm:text-lg font-mono font-bold text-sky-700 dark:text-sky-300">0968-7042-059</code>
+                                            <button id="copyGcashBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition-colors">
+                                                Copy Number
+                                            </button>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+                                            Plans: <strong class="text-slate-800 dark:text-slate-200">₱199 / 30 days</strong> • <strong class="text-slate-800 dark:text-slate-200">₱499 / 90 days</strong> • <strong class="text-slate-800 dark:text-slate-200">₱1,499 / 1 year</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">1. Open GCash App &rarr; Send Money &rarr; Express Send to <strong>0968-7042-059</strong>.<br>2. Copy the 13-digit GCash Reference No. and submit it below.</p>
+                            </div>
+
+                            <!-- PayPal Card -->
+                            <div class="rounded-2xl border border-indigo-500/40 bg-indigo-500/5 dark:bg-indigo-950/25 p-5 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shadow-sm">PP</div>
+                                            <div>
+                                                <h4 class="font-bold text-base text-indigo-700 dark:text-indigo-400">PayPal Payment</h4>
+                                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Global Cards &amp; PayPal Balance</p>
+                                            </div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">USD ($)</span>
+                                    </div>
+
+                                    <div class="p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-900/60 space-y-2">
+                                        <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">PayPal Checkout / Merchant</div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <code id="paypalAccountText" class="text-xs sm:text-sm font-mono font-bold text-indigo-700 dark:text-indigo-300 truncate">billing@aegisvpn.local</code>
+                                            <a href="https://www.paypal.com/signin" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors whitespace-nowrap">
+                                                Open PayPal
+                                            </a>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+                                            Plans: <strong class="text-slate-800 dark:text-slate-200">$3.99 / 30 days</strong> • <strong class="text-slate-800 dark:text-slate-200">$9.99 / 90 days</strong> • <strong class="text-slate-800 dark:text-slate-200">$29.99 / 1 year</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">1. Send your selected plan amount via PayPal.<br>2. Copy your PayPal Transaction ID and submit it below for verification.</p>
+                            </div>
+                        </div>
+
+                        <!-- Payment Proof Submission Form -->
+                        <form id="paymentSubmitForm" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Submit Payment Reference</h4>
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                                <select id="payMethodSelect" class="px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                    <option value="GCash">GCash (0968-7042-059)</option>
+                                    <option value="PayPal">PayPal</option>
+                                </select>
+                                <select id="payPlanSelect" class="px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                    <option value="Monthly (30 Days)">Monthly — ₱199 / $3.99</option>
+                                    <option value="Quarterly (90 Days)">Quarterly — ₱499 / $9.99</option>
+                                    <option value="Yearly (365 Days)">Yearly — ₱1,499 / $29.99</option>
+                                </select>
+                                <input type="text" id="payReferenceInput" required placeholder="GCash Ref No. or PayPal Txn ID" class="px-3 py-2 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">
+                                    Submit &amp; Sync Payment
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Hero Connection Banner -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                        <div class="flex items-center gap-4">
+                            <div class="relative flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 shrink-0" id="dashStatusIconWrap">
+                                <span id="dashPulseRing" class="absolute inset-0 rounded-2xl bg-emerald-500/30 hidden animate-pulse-ring"></span>
+                                <svg id="dashShieldIcon" class="w-7 h-7 text-slate-400 transition-colors duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2.5 flex-wrap">
+                                    <h2 id="dashTunnelName" class="text-xl sm:text-2xl font-bold font-mono tracking-tight">wg0-production</h2>
+                                    <span id="dashStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                                        <!-- Populated by JS -->
+                                    </span>
+                                </div>
+                                <p id="dashTunnelSub" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Interface inactive • Click Activate to establish encrypted tunnel</p>
+                            </div>
+                        </div>
+
+                        <!-- Big Activate / Deactivate Toggle Button -->
+                        <div class="flex items-center gap-3">
+                            <button id="toggleTunnelBtn" class="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2.5 transition-all duration-200 shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-slate-900">
+                                <!-- Populated by JS -->
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interface Overview & Live Bandwidth Graph Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Interface Overview Card -->
+                        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                                        <span class="w-2 h-2 rounded-full bg-wg-600"></span>
+                                        Interface Overview
+                                    </h3>
+                                    <span id="dashAddressBadge" class="font-mono text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"></span>
+                                </div>
+
+                                <dl class="space-y-3.5 text-sm">
+                                    <!-- Public Key -->
+                                    <div>
+                                        <dt class="text-xs text-slate-500 dark:text-slate-400 mb-1">Public Key</dt>
+                                        <dd class="flex items-center gap-2">
+                                            <code id="dashPubKey" class="flex-1 font-mono text-xs bg-slate-100 dark:bg-slate-950 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 truncate text-slate-800 dark:text-slate-200"></code>
+                                            <button id="copyDashPubKey" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" title="Copy Public Key">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                            </button>
+                                        </dd>
+                                    </div>
+
+                                    <!-- Private Key (Masked by default) -->
+                                    <div>
+                                        <dt class="text-xs text-slate-500 dark:text-slate-400 mb-1">Private Key</dt>
+                                        <dd class="flex items-center gap-2">
+                                            <code id="dashPrivKey" class="flex-1 font-mono text-xs bg-slate-100 dark:bg-slate-950 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 truncate text-slate-800 dark:text-slate-200"></code>
+                                            <button id="revealDashPrivKey" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" title="Reveal / Hide Private Key">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            </button>
+                                        </dd>
+                                    </div>
+
+                                    <!-- Meta Grid -->
+                                    <div class="grid grid-cols-2 gap-3 pt-1">
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800/80">
+                                            <dt class="text-xs text-slate-500 dark:text-slate-400">Listen Port</dt>
+                                            <dd id="dashListenPort" class="font-mono font-semibold text-sm mt-0.5 text-slate-900 dark:text-white">51820</dd>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800/80">
+                                            <dt class="text-xs text-slate-500 dark:text-slate-400">FwMark</dt>
+                                            <dd id="dashFwMark" class="font-mono font-semibold text-sm mt-0.5 text-slate-900 dark:text-white">off</dd>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800/80">
+                                            <dt class="text-xs text-slate-500 dark:text-slate-400">DNS</dt>
+                                            <dd id="dashDns" class="font-mono font-semibold text-sm mt-0.5 text-slate-900 dark:text-white truncate">1.1.1.1</dd>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800/80">
+                                            <dt class="text-xs text-slate-500 dark:text-slate-400">MTU</dt>
+                                            <dd id="dashMtu" class="font-mono font-semibold text-sm mt-0.5 text-slate-900 dark:text-white">1420</dd>
+                                        </div>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+
+                        <!-- Live Bandwidth & Transfer Stats Card -->
+                        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Tunnel Throughput</h3>
+                                <div class="flex items-center gap-4 text-xs font-mono">
+                                    <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                        RX: <strong id="dashRxRate">0 B/s</strong>
+                                    </span>
+                                    <span class="flex items-center gap-1.5 text-wg-600 dark:text-wg-400">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-wg-500"></span>
+                                        TX: <strong id="dashTxRate">0 B/s</strong>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Interactive HTML5 Canvas Sparkline -->
+                            <div class="relative flex-1 min-h-[160px] w-full rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden">
+                                <canvas id="bandwidthCanvas" class="w-full h-full block"></canvas>
+                                <div id="canvasTooltip" class="hidden pointer-events-none absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/90 text-white text-[11px] font-mono shadow-md border border-slate-700"></div>
+                            </div>
+
+                            <!-- Cumulative Totals -->
+                            <div class="grid grid-cols-2 gap-3 mt-4">
+                                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+                                    <span class="text-xs font-medium text-slate-600 dark:text-slate-400">Total Received (RX)</span>
+                                    <span id="dashTotalRx" class="font-mono font-semibold text-sm text-emerald-600 dark:text-emerald-400">0 B</span>
+                                </div>
+                                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-wg-500/5 border border-wg-500/20">
+                                    <span class="text-xs font-medium text-slate-600 dark:text-slate-400">Total Sent (TX)</span>
+                                    <span id="dashTotalTx" class="font-mono font-semibold text-sm text-wg-600 dark:text-wg-400">0 B</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Peers List -->
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Configured Peers (<span id="dashPeerCount">0</span>)
+                            </h3>
+                            <button id="dashAddPeerShortcut" class="text-xs font-medium text-wg-600 dark:text-wg-400 hover:underline">+ Manage Peers in Config Editor</button>
+                        </div>
+                        <div id="dashPeersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- TAB 1.5: MULTI-CONFIG (.conf) MANAGER                     -->
+                <!-- ========================================================= -->
+                <section id="tab-configs" class="tab-panel hidden space-y-6">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold tracking-tight">Multiple <code class="font-mono text-wg-600 dark:text-wg-400">.conf</code> Profiles Manager</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Manage, upload, duplicate, export, and switch between multiple WireGuard configuration files for your account.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="mcCreateBlankBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-wg-600 hover:bg-wg-700 text-white transition-colors">
+                                + New .conf Profile
+                            </button>
+                            <button id="mcCreateTemplateBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-800 hover:opacity-90 text-white transition-opacity">
+                                + From Full-Tunnel Template
+                            </button>
+                            <label for="mcMultiUploadInput" class="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">
+                                Upload Multiple .conf
+                            </label>
+                            <input type="file" id="mcMultiUploadInput" accept=".conf,.txt" multiple class="hidden">
+                            <button id="mcExportAllBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors">
+                                Export All (.conf)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="multiConfigGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        <!-- Populated by JS -->
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- TAB 2: CONFIG EDITOR ([Interface] & [Peer])               -->
+                <!-- ========================================================= -->
+                <section id="tab-editor" class="tab-panel hidden space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                        <!-- Form Column -->
+                        <div class="xl:col-span-7 space-y-6">
+                            <!-- [Interface] Form Card -->
+                            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="font-mono font-bold text-base text-wg-600 dark:text-wg-500">[Interface]</h3>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400">Changes sync in real time</span>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Interface Name</label>
+                                        <input type="text" id="editIfaceName" class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Address (CIDR)</label>
+                                        <input type="text" id="editIfaceAddress" placeholder="10.0.0.1/24" class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">PrivateKey</label>
+                                        <div class="flex gap-2">
+                                            <input type="text" id="editIfacePrivKey" class="flex-1 px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                            <button id="editGenPrivKeyBtn" class="px-3 py-2 rounded-lg text-xs font-semibold bg-wg-600 hover:bg-wg-700 text-white transition-colors whitespace-nowrap">Generate Key</button>
+                                        </div>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">PublicKey (Auto-derived)</label>
+                                        <input type="text" id="editIfacePubKey" readonly class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">ListenPort</label>
+                                        <input type="number" id="editIfacePort" min="1" max="65535" placeholder="51820" class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">FwMark (Optional)</label>
+                                        <input type="text" id="editIfaceFwMark" placeholder="off or 0xca6c" class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">DNS (Optional)</label>
+                                        <input type="text" id="editIfaceDns" placeholder="1.1.1.1, 9.9.9.9" class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">MTU (Optional)</label>
+                                        <input type="number" id="editIfaceMtu" min="1280" max="1500" placeholder="1420" class="w-full px-3 py-2 rounded-lg text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- [Peer] Section -->
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-mono font-bold text-base text-slate-800 dark:text-slate-200">[Peer] Entries</h3>
+                                    <button id="addPeerBtn" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                        Add Peer
+                                    </button>
+                                </div>
+                                <div id="editorPeersList" class="space-y-4">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Raw .conf Preview Column -->
+                        <div class="xl:col-span-5 xl:sticky xl:top-24">
+                            <div class="bg-slate-900 dark:bg-slate-900 rounded-2xl border border-slate-800 shadow-lg overflow-hidden text-slate-100">
+                                <div class="px-4 py-3 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-3 h-3 rounded-full bg-wg-500"></span>
+                                        <span id="confPreviewFilename" class="font-mono text-xs font-semibold text-slate-300">wg0-production.conf</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <label for="importConfInput" class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">Import</label>
+                                        <input type="file" id="importConfInput" accept=".conf,.txt" class="hidden">
+                                        <button id="copyConfBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">Copy</button>
+                                        <button id="downloadConfBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-wg-600 hover:bg-wg-700 text-white transition-colors">Download</button>
+                                    </div>
+                                </div>
+                                <pre id="confPreviewCode" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto max-h-[540px] text-slate-300 select-all"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- TAB 3: KEY TOOLS (genkey / pubkey / genpsk)               -->
+                <!-- ========================================================= -->
+                <section id="tab-keys" class="tab-panel hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Keypair Generator -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-bold text-base">Generate WireGuard Keypair</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Uses <code class="font-mono">window.crypto.getRandomValues</code> (32-byte Base64)</p>
+                                </div>
+                                <button id="toolGenKeypairBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-wg-600 hover:bg-wg-700 text-white shadow-sm transition-colors">
+                                    Generate Pair
+                                </button>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Private Key (<code class="font-mono">wg genkey</code>)</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="toolPrivKey" readonly class="flex-1 px-3 py-2.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                                        <button data-copy-target="toolPrivKey" class="copy-input-btn px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition-colors">Copy</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Derived Public Key (<code class="font-mono">wg pubkey</code>)</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="toolPubKey" readonly class="flex-1 px-3 py-2.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                                        <button data-copy-target="toolPubKey" class="copy-input-btn px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition-colors">Copy</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="border-slate-200 dark:border-slate-800">
+
+                            <!-- Preshared Key -->
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="text-xs font-medium text-slate-500 dark:text-slate-400">Preshared Key (<code class="font-mono">wg genpsk</code>)</label>
+                                    <button id="toolGenPskBtn" class="text-xs font-semibold text-wg-600 dark:text-wg-400 hover:underline">Regenerate PSK</button>
+                                </div>
+                                <div class="flex gap-2">
+                                    <input type="text" id="toolPskKey" readonly class="flex-1 px-3 py-2.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                                    <button data-copy-target="toolPskKey" class="copy-input-btn px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition-colors">Copy</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Derive Public Key from Private Key -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between space-y-5">
+                            <div class="space-y-4">
+                                <div>
+                                    <h3 class="font-bold text-base">Derive Public Key</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Paste any valid 32-byte Base64 WireGuard private key to deterministically compute its public key.</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Input Private Key</label>
+                                    <input type="text" id="derivePrivInput" placeholder="Paste 44-character Base64 private key..." class="w-full px-3 py-2.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 focus:border-wg-500 outline-none">
+                                    <p id="deriveStatusMsg" class="text-[11px] mt-1.5 text-slate-500 dark:text-slate-400">Waiting for valid 32-byte Base64 key...</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Computed Public Key</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="derivePubOutput" readonly placeholder="—" class="flex-1 px-3 py-2.5 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                        <button data-copy-target="derivePubOutput" class="copy-input-btn px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition-colors">Copy</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                <strong class="text-slate-800 dark:text-slate-200">Security Note:</strong> All key generation and derivation happens 100% locally in your browser using the Web Crypto API. No keys ever leave your device.
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- TAB 4: INTERACTIVE wg(8) CLI TERMINAL                     -->
+                <!-- ========================================================= -->
+                <section id="tab-cli" class="tab-panel hidden space-y-4">
+                    <!-- Quick Command Chips -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Quick commands:</span>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg --version">wg --version</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg show">wg show</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg show interfaces">wg show interfaces</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg showconf wg0-production">wg showconf wg0-production</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg genkey">wg genkey</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg genpsk">wg genpsk</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg set wg0-production listen-port 51821">wg set wg0-production listen-port 51821</button>
+                        <button class="cli-chip px-2.5 py-1 rounded-full text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-wg-500 dark:hover:border-wg-500 transition-colors" data-cmd="wg --help">wg --help</button>
+                    </div>
+
+                    <!-- Terminal Window -->
+                    <div id="terminalContainer" class="bg-[#0b1120] text-slate-200 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col h-[520px]">
+                        <!-- Terminal Titlebar -->
+                        <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500/80"></span>
+                                <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                                <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                                <span class="ml-2 text-xs font-mono text-slate-400">root@aegis-vpn: ~ (wg.exe / wg(8))</span>
+                            </div>
+                            <button id="clearTerminalBtn" class="text-xs font-mono text-slate-400 hover:text-white transition-colors">clear</button>
+                        </div>
+
+                        <!-- Terminal Output -->
+                        <div id="terminalOutput" class="flex-1 p-4 font-mono text-xs sm:text-sm overflow-y-auto space-y-2 leading-relaxed">
+                            <!-- Initial welcome banner populated by JS -->
+                        </div>
+
+                        <!-- Terminal Input Prompt -->
+                        <div class="px-4 py-3 bg-slate-900/60 border-t border-slate-800/80 flex items-center gap-2 font-mono text-xs sm:text-sm">
+                            <span class="text-emerald-400 font-semibold shrink-0">root@aegis-vpn:~#</span>
+                            <input type="text" id="terminalInput" autocomplete="off" spellcheck="false" placeholder="Type a wg command (e.g., wg show) and press Enter..." class="flex-1 bg-transparent text-slate-100 placeholder-slate-600 focus:outline-none">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- TAB 5: ADMIN PANEL (Users, All Configs, Sync, Guide)      -->
+                <!-- ========================================================= -->
+                <section id="tab-admin" class="tab-panel hidden space-y-6">
+                    <!-- Admin Header & Sub-Tabs -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-xl font-bold tracking-tight flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-md text-xs font-mono bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">ADMIN</span>
+                                    Administration &amp; Server Synchronization
+                                </h2>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Manage user accounts (HASH-ENCRYPTED), oversee all `.conf` files, configure SERVER SYNC, and follow the full setup guide.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                            <button data-admin-sub="users" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-wg-600 text-white">1. User Accounts</button>
+                            <button data-admin-sub="all-configs" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">2. All .conf Files</button>
+                            <button data-admin-sub="sync-settings" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">3. SERVER SYNC &amp; Logs</button>
+                            <button data-admin-sub="sync-guide" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">4. SERVER SYNC Guide</button>
+                            <button data-admin-sub="auth-refs" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">5. Authenticated Reference Number</button>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 1: USER ACCOUNTS MANAGEMENT -->
+                    <div id="admin-sub-users" class="admin-sub-panel space-y-6">
+                        <!-- Add User Form -->
+                        <form id="adminAddUserForm" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                            <h3 class="text-sm font-bold mb-3">Create New User or Administrator</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                <input type="text" id="adminNewUsername" required placeholder="Username" class="px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                <input type="email" id="adminNewEmail" required placeholder="Email" class="px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                <input type="password" id="adminNewPassword" required minlength="6" placeholder="Password (HASH-ENCRYPTED)" class="px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                <select id="adminNewRole" class="px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                    <option value="user">Role: Standard User</option>
+                                    <option value="admin">Role: Administrator</option>
+                                </select>
+                                <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">
+                                    + Add Account &amp; Sync
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Users Table -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                                        <tr>
+                                            <th class="px-4 py-3">Username</th>
+                                            <th class="px-4 py-3">Email</th>
+                                            <th class="px-4 py-3">Role</th>
+                                            <th class="px-4 py-3">Trial / Subscription</th>
+                                            <th class="px-4 py-3">HASH-ENCRYPTED Password Hash</th>
+                                            <th class="px-4 py-3">.conf Files</th>
+                                            <th class="px-4 py-3">Created</th>
+                                            <th class="px-4 py-3 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminUsersTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                        <!-- Populated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 2: ALL .conf FILES OVERSIGHT -->
+                    <div id="admin-sub-all-configs" class="admin-sub-panel hidden space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2">
+                                <label class="text-xs font-medium text-slate-500 dark:text-slate-400">Filter by Owner:</label>
+                                <select id="adminConfigOwnerFilter" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none">
+                                    <option value="all">All Users</option>
+                                </select>
+                            </div>
+                            <span id="adminTotalConfigsCount" class="text-xs font-mono text-slate-500">0 total .conf files</span>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                                        <tr>
+                                            <th class="px-4 py-3">Owner</th>
+                                            <th class="px-4 py-3">File Name</th>
+                                            <th class="px-4 py-3">Interface / Address</th>
+                                            <th class="px-4 py-3">Peers</th>
+                                            <th class="px-4 py-3">Status</th>
+                                            <th class="px-4 py-3">Updated</th>
+                                            <th class="px-4 py-3 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminAllConfigsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                        <!-- Populated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 3: SERVER SYNC SETTINGS & LOGS -->
+                    <div id="admin-sub-sync-settings" class="admin-sub-panel hidden space-y-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
+                            <div>
+                                <h3 class="text-base font-bold">Server Web App Configuration</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Paste your deployed Database Web App URL (<code class="font-mono">https://script.google.com/macros/s/.../exec</code>) to synchronize all users, HASH-ENCRYPTED password hashes, and `.conf` files.</p>
+                            </div>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <div class="lg:col-span-2">
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Database Web App URL</label>
+                                    <input type="url" id="syncWebAppUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Sync Secret Key (Optional — must match Code.gs)</label>
+                                    <input type="text" id="syncSecretKeyInput" placeholder="Leave blank or enter shared secret" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-wg-500 outline-none">
+                                </div>
+                                <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                                    <div>
+                                        <div class="text-xs font-semibold">Auto-Sync on Changes</div>
+                                        <div class="text-[11px] text-slate-500">Automatically push when users register or `.conf` files change</div>
+                                    </div>
+                                    <input type="checkbox" id="syncAutoToggle" class="w-4 h-4 accent-wg-600 rounded">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2.5 pt-2">
+                                <button id="saveSyncSettingsBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90">Save Settings</button>
+                                <button id="testSyncConnBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white">Test Connection</button>
+                                <button id="pushAllSyncBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-wg-600 hover:bg-wg-700 text-white">Push All Data to Server</button>
+                                <button id="pullAllSyncBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Pull All Data from Server</button>
+                                <button id="downloadCsvBackupBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200">Download CSV Backup (Users &amp; Configs)</button>
+                            </div>
+                        </div>
+
+                        <!-- Sync Activity Logs -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                                <h4 class="text-sm font-bold">Synchronization Activity Logs</h4>
+                                <button id="clearSyncLogsBtn" class="text-xs font-medium text-slate-500 hover:text-wg-600 transition-colors">Clear Logs</button>
+                            </div>
+                            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                                <table class="w-full text-left text-xs font-mono">
+                                    <thead class="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                                        <tr>
+                                            <th class="px-4 py-2.5">Timestamp</th>
+                                            <th class="px-4 py-2.5">Action</th>
+                                            <th class="px-4 py-2.5">Status</th>
+                                            <th class="px-4 py-2.5">Details</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="syncLogsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                        <!-- Populated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 4: COMPLETE SERVER SYNCHRONIZATION GUIDE -->
+                    <div id="admin-sub-sync-guide" class="admin-sub-panel hidden space-y-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6 text-sm leading-relaxed">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Complete Step-by-Step Server Synchronization Guide</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Follow every step below to connect AegisVPN to your own Google Spreadsheet so that all user accounts (with HASH-ENCRYPTED password hashes), multiple `.conf` files, and synchronization logs are stored and synced in real time.</p>
+                            </div>
+
+                            <!-- Step 1 -->
+                            <div class="space-y-2.5 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                                <h4 class="font-bold text-base text-wg-600 dark:text-wg-400">Step 1: Create Your Google Spreadsheet &amp; Tabs</h4>
+                                <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                                    <li>Open <a href="https://sheets.new" target="_blank" rel="noopener" class="text-sky-600 dark:text-sky-400 underline">sheets.new</a> in your browser to create a new Google Spreadsheet and name it <strong>AegisVPN Database</strong>.</li>
+                                    <li>Create three sheet tabs at the bottom with these <strong>exact case-sensitive names</strong>:
+                                        <ul class="list-disc list-inside ml-5 mt-1 space-y-1 font-mono text-xs">
+                                            <li><strong>Users</strong> — Row 1 headers: <code>id | username | email | role | passwordHash | createdAt</code></li>
+                                            <li><strong>Configs</strong> — Row 1 headers: <code>id | ownerUsername | fileName | interfaceName | active | rawConf | interfaceJson | peersJson | updatedAt</code></li>
+                                            <li><strong>SyncLogs</strong> — Row 1 headers: <code>timestamp | action | actor | details</code></li>
+                                        </ul>
+                                    </li>
+                                    <li><em>Note:</em> The Apps Script below will also automatically create any missing tabs and headers if they do not exist yet.</li>
+                                </ol>
+                            </div>
+
+                            <!-- Step 2 -->
+                            <div class="space-y-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 class="font-bold text-base text-wg-600 dark:text-wg-400">Step 2: Add the Database Backend (Code.gs)</h4>
+                                    <button id="copyAppsScriptBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-wg-600 hover:bg-wg-700 text-white transition-colors">
+                                        Copy Database Code
+                                    </button>
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300">In your Google Spreadsheet, click <strong>Extensions &rarr; Apps Script</strong>. Delete any existing placeholder code in <code>Code.gs</code>, paste the complete script below, and click the <strong>Save</strong> icon (Ctrl+S).</p>
+                                <pre id="appsScriptCodeBlock" class="p-4 rounded-xl bg-[#0b1120] text-slate-200 font-mono text-xs overflow-x-auto max-h-[420px] border border-slate-800 leading-relaxed"><code>// ============================================================================
+// AegisVPN — Server Synchronization Backend (Code.gs)
+// ============================================================================
+// Optional: Set a shared secret key here and enter the same key in AegisVPN
+// Admin Panel -> SERVER SYNC Settings. Leave empty ("") to disable.
+const SYNC_SECRET_KEY = "";
+
+const SHEET_USERS = "Users";
+const SHEET_CONFIGS = "Configs";
+const SHEET_LOGS = "SyncLogs";
+
+const HEADERS_USERS = ["id", "username", "email", "role", "passwordHash", "createdAt", "subscriptionStatus", "trialEndsAt", "paidUntil", "paymentMethod", "paymentReference"];
+const HEADERS_CONFIGS = ["id", "ownerUsername", "fileName", "interfaceName", "active", "rawConf", "interfaceJson", "peersJson", "updatedAt"];
+const HEADERS_LOGS = ["timestamp", "action", "actor", "details"];
+
+function getOrCreateSheet(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
+  }
+  return sheet;
+}
+
+function readSheetAsObjects(sheet, headers) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+  const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  return values.map(row => {
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  });
+}
+
+function writeObjectsToSheet(sheet, headers, objects) {
+  sheet.clearContents();
+  sheet.appendRow(headers);
+  sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
+  if (!objects || objects.length === 0) return;
+  const rows = objects.map(obj => headers.map(h => (obj[h] !== undefined && obj[h] !== null) ? obj[h] : ""));
+  sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+}
+
+function appendSyncLog(action, actor, details) {
+  const sheet = getOrCreateSheet(SHEET_LOGS, HEADERS_LOGS);
+  sheet.appendRow([new Date().toISOString(), action, actor || "system", details || ""]);
+}
+
+function jsonResponse(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function verifySecret(providedSecret) {
+  if (!SYNC_SECRET_KEY) return true;
+  return String(providedSecret || "") === String(SYNC_SECRET_KEY);
+}
+
+function doGet(e) {
+  try {
+    const secret = e && e.parameter ? e.parameter.secretKey : "";
+    if (!verifySecret(secret)) {
+      return jsonResponse({ ok: false, error: "Invalid sync secret key." });
+    }
+    const usersSheet = getOrCreateSheet(SHEET_USERS, HEADERS_USERS);
+    const configsSheet = getOrCreateSheet(SHEET_CONFIGS, HEADERS_CONFIGS);
+    const users = readSheetAsObjects(usersSheet, HEADERS_USERS);
+    const configs = readSheetAsObjects(configsSheet, HEADERS_CONFIGS);
+    return jsonResponse({ ok: true, users: users, configs: configs, timestamp: new Date().toISOString() });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}
+
+function doPost(e) {
+  try {
+    const rawBody = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
+    const body = JSON.parse(rawBody);
+    if (!verifySecret(body.secretKey)) {
+      return jsonResponse({ ok: false, error: "Invalid sync secret key." });
+    }
+
+    const action = body.action || "";
+    const actor = body.actor || "system";
+    const payload = body.payload || {};
+
+    if (action === "ping") {
+      getOrCreateSheet(SHEET_USERS, HEADERS_USERS);
+      getOrCreateSheet(SHEET_CONFIGS, HEADERS_CONFIGS);
+      appendSyncLog("ping", actor, "Connection verified");
+      return jsonResponse({ ok: true, message: "Pong! Connected to AegisVPN Server." });
+    }
+
+    if (action === "syncAll") {
+      const usersSheet = getOrCreateSheet(SHEET_USERS, HEADERS_USERS);
+      const configsSheet = getOrCreateSheet(SHEET_CONFIGS, HEADERS_CONFIGS);
+      writeObjectsToSheet(usersSheet, HEADERS_USERS, payload.users || []);
+      writeObjectsToSheet(configsSheet, HEADERS_CONFIGS, payload.configs || []);
+      appendSyncLog("syncAll", actor, "Synced " + (payload.users || []).length + " users and " + (payload.configs || []).length + " configs");
+      return jsonResponse({ ok: true, message: "Full dataset synchronized." });
+    }
+
+    if (action === "upsertUser") {
+      const sheet = getOrCreateSheet(SHEET_USERS, HEADERS_USERS);
+      const users = readSheetAsObjects(sheet, HEADERS_USERS);
+      const idx = users.findIndex(u => String(u.id) === String(payload.id) || String(u.username).toLowerCase() === String(payload.username).toLowerCase());
+      if (idx >= 0) users[idx] = payload;
+      else users.push(payload);
+      writeObjectsToSheet(sheet, HEADERS_USERS, users);
+      appendSyncLog("upsertUser", actor, "Saved user: " + payload.username);
+      return jsonResponse({ ok: true, message: "User saved." });
+    }
+
+    if (action === "deleteUser") {
+      const sheet = getOrCreateSheet(SHEET_USERS, HEADERS_USERS);
+      const users = readSheetAsObjects(sheet, HEADERS_USERS).filter(u => String(u.id) !== String(payload.id));
+      writeObjectsToSheet(sheet, HEADERS_USERS, users);
+      appendSyncLog("deleteUser", actor, "Deleted user ID: " + payload.id);
+      return jsonResponse({ ok: true, message: "User deleted." });
+    }
+
+    if (action === "upsertConfig") {
+      const sheet = getOrCreateSheet(SHEET_CONFIGS, HEADERS_CONFIGS);
+      const configs = readSheetAsObjects(sheet, HEADERS_CONFIGS);
+      const idx = configs.findIndex(c => String(c.id) === String(payload.id));
+      if (idx >= 0) configs[idx] = payload;
+      else configs.push(payload);
+      writeObjectsToSheet(sheet, HEADERS_CONFIGS, configs);
+      appendSyncLog("upsertConfig", actor, "Saved config: " + payload.fileName);
+      return jsonResponse({ ok: true, message: "Config saved." });
+    }
+
+    if (action === "deleteConfig") {
+      const sheet = getOrCreateSheet(SHEET_CONFIGS, HEADERS_CONFIGS);
+      const configs = readSheetAsObjects(sheet, HEADERS_CONFIGS).filter(c => String(c.id) !== String(payload.id));
+      writeObjectsToSheet(sheet, HEADERS_CONFIGS, configs);
+      appendSyncLog("deleteConfig", actor, "Deleted config ID: " + payload.id);
+      return jsonResponse({ ok: true, message: "Config deleted." });
+    }
+
+    return jsonResponse({ ok: false, error: "Unknown action: " + action });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}</code></pre>
+                            </div>
+
+                            <!-- Step 3 -->
+                            <div class="space-y-2.5 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                                <h4 class="font-bold text-base text-wg-600 dark:text-wg-400">Step 3: Deploy as a Web App</h4>
+                                <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                                    <li>In the Apps Script editor top-right corner, click <strong>Deploy &rarr; New deployment</strong>.</li>
+                                    <li>Click the gear icon next to <em>Select type</em> and choose <strong>Web app</strong>.</li>
+                                    <li>Enter a description (e.g., <code>AegisVPN Sync v1</code>).</li>
+                                    <li>Set <strong>Execute as</strong> to <strong>Me (your Google account)</strong>.</li>
+                                    <li>Set <strong>Who has access</strong> to <strong>Anyone</strong> (required so browser fetch requests can reach the endpoint).</li>
+                                    <li>Click <strong>Deploy</strong>. When prompted to authorize, click <strong>Authorize access</strong> &rarr; choose your Google account &rarr; click <strong>Advanced</strong> &rarr; click <strong>Go to [Project Name] (unsafe)</strong> &rarr; click <strong>Allow</strong>.</li>
+                                    <li>Copy the generated <strong>Web app URL</strong> (it ends with <code>/exec</code>).</li>
+                                </ol>
+                            </div>
+
+                            <!-- Step 4 -->
+                            <div class="space-y-2.5 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                                <h4 class="font-bold text-base text-wg-600 dark:text-wg-400">Step 4: Connect AegisVPN &amp; Run Initial Sync</h4>
+                                <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                                    <li>Switch to sub-tab <strong>3. SERVER SYNC &amp; Logs</strong> above.</li>
+                                    <li>Paste your <code>/exec</code> URL into the <strong>Database Web App URL</strong> field and click <strong>Save Settings</strong>.</li>
+                                    <li>Click <strong>Test Connection</strong> — you should see a green <em>Synced</em> status pill and a confirmation toast.</li>
+                                    <li>Click <strong>Push All Data to Server</strong> to upload all existing users and `.conf` files.</li>
+                                    <li>Open your Google Spreadsheet and verify that the <strong>Users</strong> tab displays 64-character lowercase hexadecimal <strong>HASH-ENCRYPTED</strong> hashes in the <code>passwordHash</code> column (never plaintext passwords) and the <strong>Configs</strong> tab displays all `.conf` profiles.</li>
+                                </ol>
+                            </div>
+
+                            <!-- Step 5 -->
+                            <div class="space-y-2.5 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                                <h4 class="font-bold text-base text-wg-600 dark:text-wg-400">Step 5: Troubleshooting &amp; Redeployment Notes</h4>
+                                <ul class="list-disc list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                                    <li><strong>Editing Code.gs later:</strong> If you ever modify <code>Code.gs</code> (for example, changing <code>SYNC_SECRET_KEY</code>), you MUST click <strong>Deploy &rarr; Manage deployments &rarr; Edit (pencil icon) &rarr; Version: New version &rarr; Deploy</strong> for changes to take effect.</li>
+                                    <li><strong>Why <code>text/plain;charset=utf-8</code> is used:</strong> Database Web Apps do not handle browser CORS <code>OPTIONS</code> preflight requests for <code>application/json</code>. Sending JSON as <code>text/plain</code> is a CORS "simple request" that works reliably from any browser without CORS errors.</li>
+                                    <li><strong>Multi-device synchronization:</strong> On a new browser or device, log in as Admin, paste your Web App URL, and click <strong>Pull All Data from Server</strong> to immediately restore all user accounts and `.conf` profiles.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 5: AUTHENTICATED REFERENCE NUMBER (PAYMENT CLARIFICATION ENGINE) -->
+                    <div id="admin-sub-auth-refs" class="admin-sub-panel hidden space-y-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-bold">Payment Clarification Engine — Authenticated Reference Numbers</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                        Input verified GCash (<code class="font-mono font-semibold">0968-7042-059</code>) or PayPal reference numbers below. When an authenticated reference matches a user's submitted payment reference, their account is automatically activated for the exact plan they availed (<strong>₱199 / 30 days</strong> • <strong>₱499 / 90 days</strong> • <strong>₱1,499 / 1 year</strong>).
+                                    </p>
+                                </div>
+                                <button id="runClarificationBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition-colors whitespace-nowrap shrink-0">
+                                    Run Clarification Check
+                                </button>
+                            </div>
+
+                            <form id="adminAddAuthRefForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                <input type="text" id="adminAuthRefInput" required placeholder="Authenticated GCash Ref / PayPal Txn ID" class="px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                <select id="adminAuthRefMethod" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                    <option value="GCash">GCash (0968-7042-059)</option>
+                                    <option value="PayPal">PayPal</option>
+                                    <option value="Any">Any Method</option>
+                                </select>
+                                <select id="adminAuthRefPlan" class="px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 outline-none focus:ring-2 focus:ring-wg-500">
+                                    <option value="auto">Auto (Use User's Availed Plan)</option>
+                                    <option value="Monthly (30 Days)">Monthly — ₱199 / 30 days</option>
+                                    <option value="Quarterly (90 Days)">Quarterly — ₱499 / 90 days</option>
+                                    <option value="Yearly (365 Days)">Yearly — ₱1,499 / 1 year</option>
+                                </select>
+                                <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">
+                                    + Save Ref &amp; Verify Match
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Pending User Submissions Awaiting Clarification -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                                <h4 class="text-sm font-bold">Pending User Payment Submissions</h4>
+                                <span id="pendingPaymentsCount" class="text-xs font-mono text-slate-500">0 pending</span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                                        <tr>
+                                            <th class="px-4 py-3">Username</th>
+                                            <th class="px-4 py-3">Method &amp; Availed Plan</th>
+                                            <th class="px-4 py-3">User Submitted Reference No.</th>
+                                            <th class="px-4 py-3">Clarification Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminPendingPaymentsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                        <!-- Populated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Authenticated Reference Numbers Registry -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                                <h4 class="text-sm font-bold">Authenticated Reference Numbers Registry</h4>
+                                <span id="authRefsCount" class="text-xs font-mono text-slate-500">0 records</span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                                        <tr>
+                                            <th class="px-4 py-3">Authenticated Reference No.</th>
+                                            <th class="px-4 py-3">Method</th>
+                                            <th class="px-4 py-3">Plan Rule</th>
+                                            <th class="px-4 py-3">Status</th>
+                                            <th class="px-4 py-3">Matched User</th>
+                                            <th class="px-4 py-3">Added</th>
+                                            <th class="px-4 py-3 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminAuthRefsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                        <!-- Populated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <script src="tpircs.js" defer></script>
+</body>
+</html>
